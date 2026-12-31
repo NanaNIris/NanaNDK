@@ -1,4 +1,4 @@
-![NanaNDK — NanaN & Iris](banner.png)
+![NanaNDK — NanaN & Iris](NanaNDK-banner-840.png)
 
 # NanaNDK — NanaN & Iris
 
