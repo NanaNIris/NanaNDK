@@ -3,6 +3,7 @@ local ADDON_NAME = "NanaNDK"
 local DEFAULTS = {
     rotX = -44,
     rotY = -159,
+    rotIconSize = 33,
     gargoyleX = 0,
     gargoyleY = 140,
     stabilizeMs = 500,
@@ -174,6 +175,21 @@ spellIcon:SetSize(33, 33)
 spellIcon:SetPoint("CENTER", rotationFrame, "CENTER", 0, 0)
 spellIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
+-- Display the active rotation mode without changing detection or priorities.
+local rotationModeLabel = rotationFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+rotationModeLabel:SetPoint("BOTTOM", rotationFrame, "TOP", 0, 3)
+rotationModeLabel:SetText("|cff65d897ST|r")
+
+local rotationResizeGrip = CreateFrame("Button", "NananUdkRotationResizeGrip", rotationFrame)
+rotationResizeGrip:SetSize(14, 14)
+rotationResizeGrip:SetPoint("BOTTOMRIGHT", rotationFrame, "BOTTOMRIGHT", 3, -3)
+rotationResizeGrip:SetFrameLevel(rotationFrame:GetFrameLevel() + 2)
+rotationResizeGrip:EnableMouse(true)
+rotationResizeGrip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+rotationResizeGrip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+rotationResizeGrip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+rotationResizeGrip:Hide()
+
 local function DetectAutoDkSpec()
     local group, bestTab, bestPoints = GetActiveTalentGroup and GetActiveTalentGroup() or 1, "UNHOLY", -1
     for _, t in ipairs({ { id = 1, name = "BLOOD" }, { id = 2, name = "FROST" }, { id = 3, name = "UNHOLY" } }) do
@@ -206,6 +222,17 @@ local function IsBossMoveUnlocked()
     return db and not IsBloodActive() and db.unlockBossMove and true or false
 end
 
+local function RotationIconSize()
+    local size = tonumber(db and db.rotIconSize) or DEFAULTS.rotIconSize
+    return math.max(24, math.min(100, math.floor(size + 0.5)))
+end
+
+local function ApplyRotationIconSize()
+    local size = RotationIconSize()
+    rotationFrame:SetSize(size + 8, size + 8)
+    spellIcon:SetSize(size, size)
+end
+
 local function ApplyFramePositions(allowRotationMove, allowBloodMove, allowBossMove)
     if not db then
         return
@@ -227,10 +254,57 @@ local function ApplyFramePositions(allowRotationMove, allowBloodMove, allowBossM
     bossMoveFrame:EnableMouse(IsBossMoveUnlocked())
 
     if allowRotationMove then
+        ApplyRotationIconSize()
         rotationFrame:ClearAllPoints()
         rotationFrame:SetPoint("CENTER", UIParent, "CENTER", db.rotX, db.rotY)
     end
-    rotationFrame:EnableMouse(IsRotationUnlocked())
+    local unlocked = IsRotationUnlocked()
+    rotationFrame:EnableMouse(unlocked)
+    if unlocked then rotationResizeGrip:Show() else rotationResizeGrip:Hide() end
+end
+
+-- Keep the upper-left corner fixed while dragging the lower-right corner.
+-- Manual square sizing avoids WoW's independent width/height resizing.
+do
+    local drag
+    local function UpdateSize()
+        if not drag or not IsRotationUnlocked() then return end
+        local x, y = GetCursorPosition()
+        local dx = (x - drag.x) / drag.scale
+        local dy = (drag.y - y) / drag.scale
+        local delta = math.abs(dx) >= math.abs(dy) and dx or dy
+        local size = math.max(24, math.min(100, math.floor(drag.size + delta + 0.5)))
+        if size == db.rotIconSize then return end
+        local shift = (size - drag.size) / 2
+        db.rotIconSize = size
+        db.rotX = math.floor(drag.rotX + shift + 0.5)
+        db.rotY = math.floor(drag.rotY - shift + 0.5)
+        ApplyRotationIconSize()
+        rotationFrame:ClearAllPoints()
+        rotationFrame:SetPoint("CENTER", UIParent, "CENTER", db.rotX, db.rotY)
+    end
+    local function FinishResize(self, sync)
+        drag = nil
+        self:SetScript("OnUpdate", nil)
+        if sync and optionsPanel and optionsPanel.SyncControls then optionsPanel.SyncControls() end
+    end
+    rotationResizeGrip:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not IsRotationUnlocked() then return end
+        local x, y = GetCursorPosition()
+        drag = {x=x, y=y, size=RotationIconSize(), scale=UIParent:GetEffectiveScale(),
+            rotX=db.rotX, rotY=db.rotY}
+        self:SetScript("OnUpdate", function(self)
+            UpdateSize()
+            if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then FinishResize(self, true) end
+        end)
+    end)
+    rotationResizeGrip:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" and drag then
+            UpdateSize()
+            FinishResize(self, true)
+        end
+    end)
+    rotationResizeGrip:SetScript("OnHide", function(self) FinishResize(self, false) end)
 end
 
 local function IsInCombatNow()
@@ -334,7 +408,7 @@ local spellIDs = {
     ["Pestilence"]=50842, ["Blood Boil"]=48721, ["Death and Decay"]=43265,
     ["Frost Strike"]=49143, ["Howling Blast"]=49184, ["Heart Strike"]=55050,
     ["Death Strike"]=49998, ["Rune Strike"]=56815,
-    ["Horn of Winter"]=57330, ["Rune Tap"]=48982, ["Vampiric Blood"]=55233, ["Bone Shield"]=49222,
+    ["Horn of Winter"]=57330, ["Blood Tap"]=45529, ["Rune Tap"]=48982, ["Vampiric Blood"]=55233, ["Bone Shield"]=49222,
     ["Icebound Fortitude"]=48792, ["Anti-Magic Shell"]=48707,
     ["Blood Plague"]=55078, ["Frost Fever"]=55095, ["Desolation"]=66803,
     ["Killing Machine"]=51124, ["Freezing Fog"]=59052, ["Unholy Presence"]=48265,
@@ -598,7 +672,7 @@ local function RuneState()
                 available[t] = available[t] + 1
             elseif start and duration and duration > 0 then
                 local left = math.max(0, start + duration - now)
-                pending[#pending+1] = {kind=t, left=left}
+                pending[#pending+1] = {kind=t, left=left, slot=i}
                 if t == 1 or t == 4 or i <= 2 then
                     nextBlood = math.min(nextBlood, left)
                 end
@@ -865,6 +939,13 @@ local function GetRotationSpell(s)
     if not s.melee and canDump then
         p=Pick("Death Coil",s,"outside melee range"); if p then return p end
     end
+    -- Large packs: spend a spare blood/death rune on Blood Boil before
+    -- single-target paired strikes, retaining disease and DnD reservations.
+    if aoeMode and AutoAOE.count>=5
+        and (not s.desolationTalent or s.desolation>s.refresh)
+        and not SaveBloodForDiseases(s) and not ReserveDnd(s,"Blood Boil") then
+        p=Pick("Blood Boil",s,"large AOE priority (5+)"); if p then return p end
+    end
     p = TwoRuneAllowed(s) and not ReserveDnd(s,"Scourge Strike")
         and Pick("Scourge Strike", s, "Frost + Unholy / Death runes")
     if p then return p end
@@ -888,6 +969,109 @@ local function GetRotationSpell(s)
         end
         return Pick("Death Coil", s, "runic power filler")
     end
+end
+-- Experimental Unholy AoE economy. ST and the other spec engines remain unchanged.
+local function UnholyAOEActive()
+    return aoeMode and AutoAOE.count>=2
+end
+local function AoERuneContext(s)
+    if AutoAOE.count<3 or not s.ttd then return s end
+    local q={}
+    for k,v in pairs(s) do q[k]=v end
+    -- TTD measures the current target only, not the remaining pack.
+    q.ttd=nil; q.dying=false
+    return q
+end
+local function AoETapContext(s)
+    if s.r[1]+s.r[4]>0 or s.hp<0.35 or s.rp>s.maxRP-10
+        or CooldownLeft("Blood Tap")>0.05 then return nil end
+    -- Only activate when both original Blood slots are cooling down well
+    -- beyond the planning window. Never predict a specific converted slot.
+    local unavailable=0
+    for _,rune in ipairs(s.pending) do
+        if rune.slot and rune.slot<=2 and rune.left>s.gcd+3 then
+            unavailable=unavailable+1
+        end
+    end
+    if unavailable~=2 or not CanUseSpellNow("Blood Tap",s) then return nil end
+    local q={}
+    for k,v in pairs(s) do q[k]=v end
+    q.r={s.r[1],s.r[2],s.r[3],s.r[4]+1}
+    q.ready={}
+    return q
+end
+local function GetUnholyAOESpell(s)
+    local n=AutoAOE.count
+    local q=AoERuneContext(s)
+    local short=n==2 and s.dying -- only a conservative current-target hint
+    local p
+    if not s.melee and DndPolicy(q,"UNHOLY") and not SaveBloodForDiseases(q)
+        and s.rp<s.maxRP-20 then
+        p=Pick("Death and Decay",q,"AOE ranged ground damage")
+        if p then return p end
+    end
+    p=DiseasePriority(s,"UNHOLY"); if p then return p end
+    p=AoESpread(s); if p then return p end
+    if s.rp>=s.maxRP-20 then
+        p=Pick("Death Coil",s,"AOE prevent RP overflow"); if p then return p end
+    end
+    local tap=AoETapContext(q)
+    if DndPolicy(q,"UNHOLY") and not SaveBloodForDiseases(q) then
+        p=Pick("Death and Decay",q,"AOE ground damage"); if p then return p end
+        if tap and SpellAllowed("Death and Decay",q)
+            and CooldownLeft("Death and Decay")<=s.gcd+0.05
+            and HasRunes(tap.r,cost["Death and Decay"]) then
+            p=Pick("Blood Tap",s,"AOE unlock Death and Decay"); if p then return p end
+        end
+        if DndCanPlan(q,s.gcd+0.35) then
+            rotationReason="wait: DnD nearly ready"; return nil
+        end
+    end
+    if (s.bp==0 or s.ff==0) and not s.dying and db and db.strictDiseases then
+        return Pick("Death Coil",s,"AOE filler while diseases unavailable")
+    end
+    local saveDisease=SaveBloodForDiseases(q)
+    if not short and s.desolationTalent and s.desolation<=s.refresh
+        and not saveDisease and not ReserveDnd(q,"Blood Strike") then
+        p=Pick("Blood Strike",s,"AOE maintain Desolation"); if p then return p end
+        -- If the sole missing resource is Blood, Tap can maintain the buff.
+        if tap and s.melee and not ReserveDnd(tap,"Blood Strike")
+            and SpellAllowed("Blood Strike",s) then
+            p=Pick("Blood Tap",s,"AOE unlock Desolation"); if p then return p end
+        end
+    end
+    if not s.melee then
+        return Pick("Death Coil",s,"AOE outside melee range")
+    end
+    local canSpend=not saveDisease and not ReserveDnd(q,"Blood Boil")
+    -- Cleave: spend a native Blood rune. At 3+ (or if the current
+    -- cleave target is dying) favor immediate area damage over filler.
+    if canSpend and (s.r[1]>0 or ((n>=3 or short) and s.r[4]>0)) then
+        p=Pick("Blood Boil",s,n>=3 and "AOE Blood Boil priority (3+)" or "cleave Blood Boil")
+        if p then return p end
+    end
+    if n>=3 and tap and not saveDisease and not ReserveDnd(tap,"Blood Boil")
+        and SpellAllowed("Blood Boil",s) then
+        p=Pick("Blood Tap",s,"AOE extra Blood Boil"); if p then return p end
+    end
+    if TwoRuneAllowed(q) and not ReserveDnd(q,"Scourge Strike") then
+        p=Pick("Scourge Strike",s,"AOE spare Frost + Unholy / Death runes")
+        if p then return p end
+    end
+    if not Knows("Scourge Strike") and not ReserveDnd(q,"Death Strike") then
+        p=Pick("Death Strike",s,"AOE levelling filler"); if p then return p end
+    end
+    -- At two targets a spare Death rune can be used after the paired
+    -- strike if no higher-priority action needs it.
+    if canSpend then
+        p=Pick("Blood Boil",s,"AOE spare Blood / Death rune"); if p then return p end
+    end
+    if tap and not saveDisease and not ReserveDnd(tap,"Blood Boil")
+        and SpellAllowed("Blood Boil",s) then
+        p=Pick("Blood Tap",s,"cleave extra Blood Boil"); if p then return p end
+    end
+    -- Do not stall an available RP dump just to wait for a filler pair.
+    return Pick("Death Coil",s,"AOE runic power filler")
 end
 local function GetFrostSpell(s)
     local d = DiseasePriority(s, "FROST"); if d then return d end
@@ -962,6 +1146,7 @@ local function ChooseRotation(s,spec)
     local chosen
     if spec=="FROST" then chosen=GetFrostSpell(s)
     elseif spec=="BLOOD" then chosen=GetBloodSpell(s)
+    elseif UnholyAOEActive() then chosen=GetUnholyAOESpell(s)
     else chosen=GetRotationSpell(s) end
     if chosen then return chosen end
     if rotationReason:match("^wait:") then return nil end
@@ -1000,11 +1185,14 @@ local function GetCurrentSpecSpell()
         and old.guid==s.guid and old.spec==spec and old.aoe==aoeMode and old.ams==amsMode
         and old.meleeRange==s.meleeRange and old.icyRange==s.icyRange and old.coilRange==s.coilRange
         and CanUseSpellNow(old.key,s)
-        and (old.key~="Death and Decay" or DndPolicy(s,spec))
+        and (old.key~="Death and Decay" or DndPolicy(spec=="UNHOLY" and UnholyAOEActive() and AoERuneContext(s) or s,spec))
         and (old.key~="Anti-Magic Shell" or MagicOpportunity(s))
         and (old.key~="Horn of Winter" or s.rp<=s.maxRP-10)
-        and (old.key~="Blood Boil" or (aoeMode and AutoAOE.count>=3))
-        and (spec~="UNHOLY" or not ReserveDnd(s,old.key)
+        and (old.key~="Blood Boil" or (spec=="UNHOLY" and UnholyAOEActive())
+            or (spec~="UNHOLY" and aoeMode and AutoAOE.count>=3))
+        and (old.key~="Blood Tap" or (spec=="UNHOLY" and UnholyAOEActive()
+            and AoETapContext(AoERuneContext(s))~=nil))
+        and (spec~="UNHOLY" or not ReserveDnd(UnholyAOEActive() and AoERuneContext(s) or s,old.key)
             or old.key=="Pestilence" or old.key=="Icy Touch" or old.key=="Plague Strike")
         then
         rotationReason=old.reason.." (stable)"
@@ -1023,6 +1211,48 @@ local function GetCurrentSpecSpell()
     return chosen
 end
 -- End adaptive rotation engine.
+
+-- Temporary, bounded, local-only diagnostic. No selection policy changes.
+local TRACE_ENABLED = false
+local function TraceAppend(row)
+    if type(NanaNDKTraceDB)~="table" or NanaNDKTraceDB.schema~=3 then
+        NanaNDKTraceDB={schema=3, head=0, entries={}}
+    end
+    local log=NanaNDKTraceDB
+    log.head=log.head%3000+1
+    row.t=GetTime()
+    log.entries[log.head]=row
+end
+local TraceDecision
+do
+    local lastTime,lastKey=-100,""
+    TraceDecision=function(chosen)
+        local now=GetTime()
+        local key=tostring(chosen)..":"..rotationReason..":"..tostring(AutoAOE.count)..":"..tostring(aoeMode)
+        if key==lastKey and now-lastTime<0.25 then return end
+        lastTime,lastKey=now,key
+        local row={kind="decision",mode=aoeMode and "AoE" or "ST",count=AutoAOE.count,
+            spec=GetActiveDkSpec(),chosen=chosen or "none",reason=rotationReason}
+        local s=lastState
+        if s then
+            -- Isolate the per-state spell cache from diagnostic eligibility checks.
+            local q={}; for k,v in pairs(s) do q[k]=v end; q.ready={}
+            row.blood=s.r[1]; row.unholy=s.r[2]; row.frost=s.r[3]; row.death=s.r[4]
+            row.rp=s.rp; row.maxRP=s.maxRP; row.gcd=s.gcd
+            row.bp=s.ownBP; row.ff=s.ownFF; row.refresh=s.refresh
+            row.desolation=s.desolation; row.desolationTalent=s.desolationTalent
+            row.ttd=s.ttd; row.melee=s.melee; row.dying=s.dying and true or false
+            row.dndCD=CooldownLeft("Death and Decay")
+            local plan=GetActiveDkSpec()=="UNHOLY" and UnholyAOEActive() and AoERuneContext(q) or q
+            row.reserveDnD=ReserveDnd(plan,"Blood Boil")
+            row.bloodTapReady=IsSpellReady("Blood Tap")
+            row.reserveDisease=SaveBloodForDiseases(q)
+            row.bbKnown=Knows("Blood Boil"); row.bbReady=IsSpellReady("Blood Boil")
+            row.bbUsable=CanUseSpellNow("Blood Boil",q)
+        end
+        TraceAppend(row)
+    end
+end
 
 local function HideBloodAlerts()
     dsAlertGroup:Hide()
@@ -1092,8 +1322,12 @@ local function RefreshAlerts(allowRotationMove, allowBloodMove, allowBossMove)
 
     local oldCount = AutoAOE.count
     local mode, count = AutoAOE:Evaluate(GetTime(), UnitGUID("target"), IsInCombatNow())
-    if mode~=aoeMode or (oldCount>=3)~=(count>=3) then ClearRecommendation() end
+    local spec=GetActiveDkSpec()
+    if mode~=aoeMode or (spec~="UNHOLY" and (oldCount>=3)~=(count>=3))
+        or (spec=="UNHOLY" and (oldCount>=2)~=(count>=2)) then ClearRecommendation() end
     aoeMode=mode
+    local modeText = aoeMode and ("|cffff5733AoE ("..count..")|r") or "|cff65d897ST|r"
+    if rotationModeLabel:GetText() ~= modeText then rotationModeLabel:SetText(modeText) end
     if combatPanel and combatPanel.SyncAoE then combatPanel.SyncAoE() end
     ApplyFramePositions(allowRotationMove, allowBloodMove, allowBossMove)
     UpdateBossMoveFrame()
@@ -1117,6 +1351,7 @@ local function RefreshAlerts(allowRotationMove, allowBloodMove, allowBossMove)
     end
 
     local nextSpell = IsInCombatNow() and GetCurrentSpecSpell() or nil
+    if TRACE_ENABLED and IsInCombatNow() then pcall(TraceDecision,nextSpell) end
 
     if IsBloodActive() and UpdateBloodInlineAlerts() then
         bloodAlertFrame:Show()
@@ -1736,6 +1971,17 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, ...)
         local sourceGUID, sourceName, sourceFlags, destGUID, _, _, spellID, spellName, _, missType = ...
         local subEvent = arg2
         AutoAOE:Event(GetTime(), subEvent, sourceGUID, destGUID, spellID, UnitGUID("player"), UnitGUID("target"))
+        if TRACE_ENABLED and subEvent=="SPELL_CAST_SUCCESS" and sourceGUID==UnitGUID("player") then
+            pcall(TraceAppend,{kind="cast",spell=spellName,id=spellID,mode=aoeMode and "AoE" or "ST",count=AutoAOE.count})
+        elseif TRACE_ENABLED and (subEvent=="SPELL_DAMAGE" or subEvent=="SPELL_PERIODIC_DAMAGE")
+            and sourceGUID==UnitGUID("player") and type(missType)=="number"
+            and (spellName==SpellName("Blood Boil") or spellName==SpellName("Scourge Strike")
+                or spellID==70890 or spellName==SpellName("Death Coil")
+                or spellName==SpellName("Death and Decay")) then
+            pcall(TraceAppend,{kind="damage",spell=spellName,id=spellID,amount=missType,
+                overkill=select(11,...),critical=select(16,...),dest=destGUID,
+                mode=aoeMode and "AoE" or "ST",count=AutoAOE.count})
+        end
         if (subEvent == "SPELL_CAST_START" or subEvent == "SPELL_CAST_SUCCESS")
             and DANGER_BOSS_SPELLS[spellName] and sourceFlags
             and bit.band(sourceFlags, COMBATLOG_OBJECT_REACTION_HOSTILE) > 0
@@ -1757,7 +2003,16 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, ...)
                     if guid then lastSpread[guid] = GetTime() end
                     PlayerCastFinished()
                 end
-                if stableSelection and spellName==SpellName(stableSelection.key) then
+                local rotationCast=false
+                if GetActiveDkSpec()=="UNHOLY" and UnholyAOEActive() then
+                    for key in pairs(cost) do
+                        if spellName==SpellName(key) then rotationCast=true; break end
+                    end
+                    rotationCast=rotationCast or spellName==SpellName("Death Coil")
+                        or spellName==SpellName("Blood Tap") or spellName==SpellName("Horn of Winter")
+                        or spellName==SpellName("Anti-Magic Shell")
+                end
+                if rotationCast or stableSelection and spellName==SpellName(stableSelection.key) then
                     PlayerCastFinished()
                 elseif spellName~=SpellName("Pestilence") then
                     return

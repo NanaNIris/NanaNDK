@@ -1,8 +1,10 @@
-NanaNDK 0.2.3-beta-NI
+NanaNDK 0.2.4-NI
 NanaN & Iris (N&I)
 PLAY SMARTER. HIT HARDER.
 World of Warcraft: Wrath of the Lich King 3.3.5a (build 12340, Interface 30300)
-Beta release - automatic ST/AOE switching validated in live Unholy dummy tests.
+Adaptive Rune Economy - Unholy AoE.
+Validated in live Unholy dungeon and ICC reputation trash combat.
+Full boss encounters and broader Frost/Blood validation remain open.
 
 INSTALL
 1. Exit WoW completely, or log out before replacing addon files.
@@ -11,11 +13,11 @@ INSTALL
    the .toc must be at Interface/AddOns/NanaNDK/NanaNDK.toc.
 4. Keep WTF and SavedVariables/NananUdkDB intact. The saved-variable name and
    all existing keys are unchanged. Re-enter WoW and select your specialization.
-5. Rollback: exit WoW, replace this folder with your previous 0.2.2-beta backup.
+5. Rollback: exit WoW, restore your previous NanaNDK folder.
    No SavedVariables reset is required.
 
 DISEASE-DRIVEN AUTOMATIC AOE DETECTION
-NEW IN 0.2.3-BETA-NI
+AUTOMATIC AOE AND ADAPTIVE RUNE ECONOMY
 - Automatic ST/AOE detection based on your own Pestilence disease spread.
   Apply both diseases and cast Pestilence manually to initiate detection.
   Unique GUIDs with active disease evidence are counted, not individual
@@ -25,17 +27,29 @@ NEW IN 0.2.3-BETA-NI
   Periodic disease ticks alone do not renew or create evidence.
 - Combat options: the manual Area damage checkbox has been replaced with
   a read-only automatic rotation/status label. No mode switching required.
-- Unholy: Blood Boil preferred over Blood Strike at three or more detected
-  targets, including Reaping builds; disease refresh, Desolation, DnD
-  reservation, usable runes and close-range requirements still apply.
-  Frost and Blood priorities are unchanged, but also use automatic mode.
+- Unholy Adaptive Rune Economy:
+  At 2 detected targets, prioritize native Blood Rune Blood Boil.
+  At 3+ targets, prioritize Blood Boil using native or Death runes
+  before paired-strike fillers. Maintain Desolation and diseases,
+  prevent RP overflow, and reserve runes for near-term DnD.
+  Blood Tap is a contextual recommendation, never an automatic cast.
+  It is conservative about health, RP, cooldown and Blood rune recharge.
+  Target TTD is not treated as pack TTD; a dying target in a large pack
+  does not prevent useful AoE. Frost, Blood and ST priorities unchanged.
+  Configured recommendation stabilization is preserved; any player spell
+  cast releases the hold. A still-valid Blood Boil can remain stable when
+  evidence changes from 3 to 2 targets.
+- Live combat status above the recommendation icon: ST or AoE (estimated count).
+- Unlock the rotation icon and drag the lower-right corner to resize it.
+- Diagnostic recording is disabled in this public build. Existing saved
+  settings and previous local trace data are retained.
 - Summon Gargoyle is entirely player-managed: no recommendation, alert,
   checkbox, snapshot logic or automatic RP reservation. Legacy saved
   coordinates are retained to preserve the Blood defensive alert position.
 - Limitations: disease evidence is not an exact census of enemies within
   Blood Boil radius. Enemies not hit by Pestilence cannot be inferred;
   sustained combat with distant diseased enemies may affect the estimate.
-  Beta: raid behavior and other specializations need broader validation.
+  Full boss encounters and other specializations need broader validation.
 
 EXISTING ENGINE FEATURES (from 0.2.2)
 - Recommendation stability: 500 ms by default, configurable 0-1000 ms in
@@ -48,8 +62,8 @@ EXISTING ENGINE FEATURES (from 0.2.2)
   open with DnD instead of consuming the last Frost rune on Icy Touch.
   Rune reservation looks up to 3 seconds beyond the current GCD, allowing
   other spenders when enough runes remain for DnD. Wait briefly (up to
-  350 ms beyond the current GCD) for imminent DnD or paired strikes instead
-  of selecting a conflicting filler. Does not fabricate ready runes.
+  350 ms beyond the current GCD) for imminent DnD; the existing ST paired
+  strike waiting behavior is unchanged. Does not fabricate ready runes.
 - DnD at range: supported in AOE (Unholy/Blood), and in Unholy single target
   when enabled, clearly outside melee for at least 600 ms, at least five
   runes available and the other usability checks pass. No automatic ground
@@ -116,6 +130,8 @@ from build 12340, including five distinct GUIDs, single-target casts,
 instant aura removal, simulated two-target detection and continuous-combat
 ST fallback. The integrated addon was tested in-game on Unholy: automatic ST/AOE
 switching in both directions, rotation adaptation and detected target count
-were confirmed. Wider encounter and specialization testing remains open.
+were confirmed. Adaptive Rune Economy was subsequently tested in live
+Unholy dungeon and Icecrown Citadel reputation trash combat. Full boss
+encounters and broader Frost/Blood validation remain open.
 Report unexpected recommendations with specialization and encounter details.
 Recommendations only; no automated spell casts or targeting.

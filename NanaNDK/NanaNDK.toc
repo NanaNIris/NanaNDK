@@ -2,7 +2,7 @@
 ## Title: NanaNDK
 ## Notes: Adaptive Death Knight Combat Assistant for WotLK 3.3.5a
 ## Author: NanaN & Iris (N&I)
-## Version: 0.2.3-beta-NI
-## SavedVariables: NananUdkDB
+## Version: 0.2.4-NI
+## SavedVariables: NananUdkDB, NanaNDKTraceDB
 
 Nanan_udk.lua

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.4-NI — Adaptive Rune Economy
+
+### Unholy
+- Improved rune allocation and Blood Boil priorities for cleave and AoE.
+- Prioritizes Blood Boil on available native Blood Runes at two detected targets.
+- At three or more detected targets, available Blood and Death Runes favor Blood Boil over paired-strike fillers, while preserving higher-priority disease maintenance, Desolation, Death and Decay planning and runic power overflow protection.
+- Contextual Blood Tap recommendations account for rune availability, health, cooldown and runic power.
+- Preserves single-target, Frost and Blood priority logic.
+
+### Interface
+- Live ST/AoE indicator above the recommendation icon, with detected enemy estimate.
+- Drag-resizable recommendation icon when unlocked.
+- Improved recommendation refresh when the player uses a different ability.
+- Existing HUD positions and settings are retained.
+
+### Validation
+- Tested in live Unholy dungeon and Icecrown Citadel reputation trash combat.
+- Recommendations only; no automated spell casting or targeting.
+- Full boss-encounter and broader Frost/Blood validation remain open.
+
 ## 0.2.3-beta-NI
 
 ### Disease-Driven Automatic AoE Detection
