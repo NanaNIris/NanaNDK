@@ -1,3 +1,4 @@
+![NanaNDK Banner](NanaNDK-banner-840.png)
 # NanaNDK — NanaN & Iris
 
 ## PLAY SMARTER. HIT HARDER.
